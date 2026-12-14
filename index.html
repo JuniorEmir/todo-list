@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yapılacaklar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11151d" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Yapılacaklar Listem</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
@@ -242,6 +251,10 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 .week i.today { outline: 1.5px solid var(--muted); outline-offset: 1px; }
 .inline-num { width: 64px !important; padding: 1px 6px !important; font-size: 0.78rem !important; }
 .inline-unit { width: 80px !important; padding: 1px 6px !important; font-size: 0.78rem !important; }
+/* iPhone, 16px'ten küçük kutulara dokununca sayfayı yakınlaştırır; dokunmatik ekranlarda bunu önle */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } .progress.pop .progress-label { animation: none; } }
 </style>
 </head>
