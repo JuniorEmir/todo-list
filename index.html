@@ -996,34 +996,84 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
       .map((v) => css.getPropertyValue(v).trim()).filter(Boolean);
     const r = $("progressLabel").getBoundingClientRect();
     const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const W = innerWidth, H = innerHeight;
+    const pick = () => colors[(Math.random() * colors.length) | 0];
+    const SHAPES = ["rect", "rect", "ribbon", "ribbon", "circle", "star"];
 
-    const parts = Array.from({ length: calm ? 45 : 90 }, () => {
-      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
+    // Bir parçacık: güçlü fırlar, hızla yavaşlar, sonra kâğıt gibi dönerek süzülür
+    const make = (x, y, angle, spread, speed, delay) => {
+      const a = angle + (Math.random() - 0.5) * spread;
+      const sp = speed * (0.55 + Math.random() * 0.6);
+      const size = 7 + Math.random() * 8;
       return {
-        x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4,
-        w: 5 + Math.random() * 5, h: 3 + Math.random() * 4,
-        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.35,
-        c: colors[(Math.random() * colors.length) | 0], round: Math.random() < 0.3,
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, delay,
+        size, shape: SHAPES[(Math.random() * SHAPES.length) | 0], c: pick(),
+        rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.25,
+        flip: Math.random() * Math.PI * 2, vflip: 0.08 + Math.random() * 0.12,
+        sway: Math.random() * Math.PI * 2,
       };
-    });
-    // Hız ekranın yenileme hızından bağımsız: 120/144 Hz ekranlarda da aynı yavaşlıkta
-    const start = performance.now(), life = calm ? 2000 : 3000;
+    };
+
+    const n = calm ? 0.5 : 1;
+    const parts = [];
+    // 1) Göstergeden her yöne büyük patlama
+    for (let i = 0; i < 110 * n; i++) parts.push(make(ox, oy, Math.random() * Math.PI * 2, 0, 13, 0));
+    // 2) Alt köşelerden yukarı fırlayan iki konfeti topu
+    for (let i = 0; i < 70 * n; i++) parts.push(make(0, H, -Math.PI / 3, 0.7, 19, 180));
+    for (let i = 0; i < 70 * n; i++) parts.push(make(W, H, -Math.PI * 2 / 3, 0.7, 19, 180));
+    // 3) Kısa bir süre sonra yukarıdan yağan ikinci dalga
+    for (let i = 0; i < 50 * n; i++) parts.push(make(Math.random() * W, -20, Math.PI / 2, 0.6, 2, 450 + Math.random() * 500));
+
+    try { if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } catch (e) {}
+
+    const star = (s) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? s * 0.22 : s * 0.55, a = (i * Math.PI) / 5 - Math.PI / 2;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fill();
+    };
+
+    // Hız ekranın yenileme hızından bağımsız: 120/144 Hz ekranlarda da aynı
+    const start = performance.now(), life = calm ? 2600 : 4200;
     let prev = start;
     const tick = (now) => {
       const t = now - start;
       const k = Math.min(3, (now - prev) / 16.67); prev = now;
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - life * 0.6) / (life * 0.4));
+      ctx.clearRect(0, 0, W, H);
+
+      // Göstergeden yayılan halka
+      if (t < 600) {
+        const p = t / 600;
+        ctx.globalAlpha = (1 - p) * 0.55;
+        ctx.strokeStyle = colors[0] || "#1f8a5b"; ctx.lineWidth = 6 * (1 - p) + 1;
+        ctx.beginPath(); ctx.arc(ox, oy, 12 + p * 140, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const fade = Math.max(0, 1 - Math.max(0, t - life * 0.7) / (life * 0.3));
+      const drag = Math.pow(0.955, k);
       for (const q of parts) {
-        const drag = Math.pow(0.975, k);
-        q.vx *= drag; q.vy = q.vy * drag + 0.09 * k;
-        q.x += q.vx * k + Math.sin((t + q.rot * 500) / 300) * 0.4 * k; // hafif sallanarak süzülme
-        q.y += q.vy * k; q.rot += q.vr * 0.6 * k;
-        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c;
-        if (q.round) { ctx.beginPath(); ctx.arc(0, 0, q.h / 1.5, 0, Math.PI * 2); ctx.fill(); }
-        else ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h);
+        if (t < q.delay) continue;
+        q.vx *= drag;
+        q.vy = Math.min(q.vy * drag + 0.16 * k, 2.6); // en fazla bu hızla düşer: yavaş süzülme
+        q.sway += 0.05 * k; q.flip += q.vflip * k; q.rot += q.vr * k;
+        q.x += (q.vx + Math.sin(q.sway) * 0.9) * k;
+        q.y += q.vy * k;
+        if (q.y > H + 30) continue;
+
+        ctx.globalAlpha = fade;
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
+        ctx.scale(1, Math.cos(q.flip)); // dönerken ışığı yakalayan kâğıt etkisi
+        ctx.fillStyle = q.c;
+        const s = q.size;
+        if (q.shape === "circle") { ctx.beginPath(); ctx.arc(0, 0, s * 0.32, 0, Math.PI * 2); ctx.fill(); }
+        else if (q.shape === "ribbon") ctx.fillRect(-s * 0.15, -s * 0.8, s * 0.3, s * 1.6);
+        else if (q.shape === "star") star(s);
+        else ctx.fillRect(-s / 2, -s * 0.3, s, s * 0.6);
         ctx.restore();
       }
+      ctx.globalAlpha = 1;
       if (t < life) requestAnimationFrame(tick); else cv.remove();
     };
     requestAnimationFrame(tick);
