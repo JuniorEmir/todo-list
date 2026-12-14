@@ -105,9 +105,15 @@ form.add:focus-within { border-color: var(--accent); }
 .add-row { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
 .opt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 form.add input[type="text"].main {
-  flex: 1 1 220px; min-width: 0; border: 0; background: transparent; color: var(--fg);
-  font: inherit; padding: 6px 8px; outline: none;
+  flex: 1 1 0; min-width: 0; height: 46px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 500;
+  padding: 0 14px; outline: none;
 }
+form.add input[type="text"].main::placeholder { color: var(--muted); font-weight: 400; }
+form.add input[type="text"].main:focus { border-color: var(--accent); background: var(--surface); }
+form.add .btn-primary { height: 46px; padding: 0 20px; flex: none; }
+.add-opts { padding-top: 10px; border-top: 1px dashed var(--line); font-size: 0.85rem; }
+.add-opts input[type="date"] { padding: 3px 6px; }
 input[type="date"], input[type="number"], input.small {
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
   font: inherit; font-size: 0.85rem; padding: 5px 8px;
@@ -277,7 +283,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
       <input type="text" class="main" id="newText" placeholder="Yeni görev ekle…" aria-label="Görev" maxlength="200">
       <button class="btn-primary" type="submit">Ekle</button>
     </div>
-    <div class="add-row">
+    <div class="add-row add-opts">
       <span class="opt">
         <label class="opt-label" for="newDate">Tarih</label>
         <input type="date" id="newDate">
@@ -571,13 +577,15 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
       const dy = Math.max(minDy, Math.min(maxDy, lastY + window.scrollY - startY));
       li.style.transform = `translateY(${dy}px)`;
 
-      const center = self.top + dy + self.h / 2;
+      // Yukarı giderken üst kenar, aşağı giderken alt kenar komşunun ortasını geçince yer değişir.
+      // (Merkezle karşılaştırmak, satırlar farklı yükseklikteyse en üste/en alta inmeyi engelliyordu.)
+      const topEdge = self.top + dy, bottomEdge = topEdge + self.h;
       let t = from;
       for (let i = 0; i < items.length; i++) {
         if (i === from) continue;
         const mid = rects[i].top + rects[i].h / 2;
-        if (i < from && center < mid) { t = i; break; }
-        if (i > from && center > mid) t = i;
+        if (i < from && topEdge < mid) { t = i; break; }
+        if (i > from && bottomEdge > mid) t = i;
       }
       if (t !== to) {
         to = t;
