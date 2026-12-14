@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yapılacaklar Listem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+/* Layout: tek sütun, dar liste; üstte özet, ekleme formu, sekmeler (Bugün / Gelecek / Rutinler) */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --fg: #1a2233;
+  --muted: #667085;
+  --line: #e1e6ee;
+  --accent: #2f5fd0;
+  --accent-soft: #e6edfb;
+  --on-accent: #ffffff;
+  --done: #1f8a5b;
+  --done-soft: #e3f3ea;
+  --danger: #c2413b;
+  --warn: #b7791f;
+  --warn-soft: #fbf1dc;
+  --danger-soft: #fbe6e4;
+  --overdue: #b4541a;
+  --routine: #7a4cc2;
+  --routine-soft: #efe8fa;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151d; --surface: #1a202b; --fg: #e6eaf2; --muted: #98a2b3;
+    --line: #2a3242; --accent: #7aa2ff; --accent-soft: #1f2a44; --on-accent: #11151d;
+    --done: #4cc38a; --done-soft: #16302a; --danger: #f07a73; --overdue: #f0a36b;
+    --warn: #f0c75e; --warn-soft: #3a3118; --danger-soft: #3b1f1e;
+    --routine: #b99af0; --routine-soft: #2a2340; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151d; --surface: #1a202b; --fg: #e6eaf2; --muted: #98a2b3;
+  --line: #2a3242; --accent: #7aa2ff; --accent-soft: #1f2a44; --on-accent: #11151d;
+  --done: #4cc38a; --done-soft: #16302a; --danger: #f07a73; --overdue: #f0a36b;
+  --warn: #f0c75e; --warn-soft: #3a3118; --danger-soft: #3b1f1e;
+  --routine: #b99af0; --routine-soft: #2a2340; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.5;
+}
+.wrap {
+  max-width: 640px; margin: 0 auto;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px;
+}
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-size: 2rem; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.date { color: var(--muted); font-size: 0.9rem; }
+.progress { display: flex; flex-direction: column; gap: 6px; min-width: 160px; }
+.progress-label {
+  font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right;
+  align-self: flex-end; padding: 1px 9px; border-radius: 99px; font-weight: 600;
+  transition: color .3s, background-color .3s;
+}
+.bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; transition: background-color .3s; }
+.bar > i { display: block; height: 100%; background: var(--done); width: 0; transition: width .3s, background-color .3s; }
+/* Durum renkleri: hiç yok = kırmızı, yarım = sarı, tamam = yeşil */
+.progress[data-state="none"] .progress-label { color: var(--danger); background: var(--danger-soft); }
+.progress[data-state="none"] .bar { background: var(--danger-soft); }
+.progress[data-state="some"] .progress-label { color: var(--warn); background: var(--warn-soft); }
+.progress[data-state="some"] .bar > i { background: var(--warn); }
+.progress[data-state="all"] .progress-label { color: var(--done); background: var(--done-soft); }
+.progress[data-state="all"] .bar > i { background: var(--done); }
+.progress.pop .progress-label { animation: pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+button { font: inherit; cursor: pointer; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+
+/* Ekleme formu */
+form.add {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+}
+form.add:focus-within { border-color: var(--accent); }
+.add-row { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
+.opt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+form.add input[type="text"].main {
+  flex: 1 1 220px; min-width: 0; border: 0; background: transparent; color: var(--fg);
+  font: inherit; padding: 6px 8px; outline: none;
+}
+input[type="date"], input[type="number"], input.small {
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+  font: inherit; font-size: 0.85rem; padding: 5px 8px;
+}
+input[type="number"] { width: 78px; font-variant-numeric: tabular-nums; }
+input.small { width: 110px; }
+.btn-primary {
+  background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px;
+  padding: 8px 16px; font-weight: 600;
+}
+.days { display: flex; gap: 4px; flex-wrap: wrap; }
+.day {
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  border-radius: 6px; padding: 3px 0; width: 40px; font-size: 0.8rem; text-align: center;
+}
+.day.all { width: auto; padding: 3px 10px; }
+.day[aria-pressed="true"] { background: var(--routine); border-color: var(--routine); color: var(--surface); font-weight: 600; }
+.day.sm { width: 34px; padding: 1px 0; font-size: 0.74rem; }
+.day.sm.all { width: auto; padding: 1px 8px; }
+.opt-label { font-size: 0.8rem; color: var(--muted); }
+.form-hint { font-size: 0.8rem; color: var(--muted); }
+.form-hint.routine { color: var(--routine); font-weight: 500; }
+.mini-link { background: none; border: 0; color: var(--muted); font-size: 0.78rem; padding: 2px 4px; text-decoration: underline; }
+
+/* Sekmeler */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: flex-end; }
+.tab {
+  border: 0; background: transparent; padding: 8px 10px; color: var(--muted); font-weight: 500;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center;
+}
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.count {
+  font-size: 0.72rem; background: var(--line); color: var(--muted); border-radius: 99px;
+  padding: 0 7px; font-variant-numeric: tabular-nums; font-weight: 600;
+}
+.tab[aria-selected="true"] .count { background: var(--accent-soft); color: var(--accent); }
+.spacer { flex: 1; }
+.link { background: none; border: 0; color: var(--muted); font-size: 0.85rem; padding: 6px 4px; }
+.link:hover { color: var(--danger); }
+
+/* Liste */
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.group-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin: 0 0 -6px 2px; }
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+li.item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+li.item:first-child { border-top: 0; }
+.check {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line);
+  background: transparent; display: grid; place-items: center; padding: 0; color: transparent;
+}
+.check:hover { border-color: var(--done); }
+li.routine .check { border-radius: 6px; }
+li.done .check { background: var(--done); border-color: var(--done); color: var(--surface); }
+.body { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.text { overflow-wrap: anywhere; cursor: text; }
+li.done .text { text-decoration: line-through; color: var(--muted); }
+.meta { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+.overdue { color: var(--overdue); font-weight: 600; }
+.today-tag { color: var(--accent); font-weight: 600; }
+.pill { font-size: 0.7rem; font-weight: 600; padding: 0 7px; border-radius: 99px; background: var(--routine-soft); color: var(--routine); }
+.streak { color: var(--overdue); font-weight: 600; }
+.cal-link {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; font-weight: 600;
+  color: var(--accent); background: var(--accent-soft); padding: 2px 9px; border-radius: 99px; text-decoration: none;
+}
+.cal-link:hover { text-decoration: underline; }
+.day-start { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.day-start select {
+  font: inherit; font-size: 0.8rem; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; font-variant-numeric: tabular-nums;
+}
+button.cal-link { border: 0; cursor: pointer; font-family: inherit; }
+#toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px);
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.85rem;
+  max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+.cal-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.edit { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; width: 100%; }
+.del { flex: none; background: none; border: 0; color: var(--muted); font-size: 1.2rem; line-height: 1; padding: 4px 6px; border-radius: 6px; opacity: .5; }
+li.item:hover .del, .del:focus-visible { opacity: 1; }
+.del:hover { color: var(--danger); }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+.hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin: 0; }
+
+/* Miktarlı rutinler */
+.gbar { height: 5px; background: var(--line); border-radius: 99px; overflow: hidden; max-width: 240px; }
+.gbar > i { display: block; height: 100%; background: var(--routine); }
+li.done .gbar > i { background: var(--done); }
+.amount { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--fg); }
+li.done .amount { color: var(--done); }
+.stepper {
+  flex: none; display: flex; align-items: stretch; margin-left: auto; height: 34px;
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg);
+}
+.stepper:focus-within { border-color: var(--routine); }
+.stepper button {
+  width: 34px; border: 0; background: transparent; color: var(--muted);
+  font-size: 1.1rem; line-height: 1; display: grid; place-items: center; padding: 0;
+}
+.stepper button:hover:not(:disabled) { background: var(--routine-soft); color: var(--routine); }
+.stepper button.plus { color: var(--routine); font-weight: 600; }
+.stepper form {
+  display: flex; align-items: center; justify-content: center; min-width: 84px; padding: 0 10px;
+  background: var(--surface); border-left: 1px solid var(--line); border-right: 1px solid var(--line); cursor: text;
+}
+.stepper input {
+  width: 64px; border: 0; border-radius: 0; background: transparent; color: var(--fg);
+  font: inherit; font-size: 0.85rem; text-align: center; padding: 0; outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.stepper input::placeholder { color: var(--muted); }
+.stepper form.has-value input { text-align: right; font-weight: 600; }
+.unit-suffix { margin-left: 4px; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+/* Sayı kutularındaki yukarı/aşağı okları gizle */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Sürükleyerek sıralama */
+.grip {
+  flex: none; width: 18px; height: 28px; margin: 0 -6px 0 -6px; border: 0; background: transparent;
+  color: var(--muted); opacity: .45; cursor: grab; touch-action: none; display: grid; place-items: center;
+  padding: 0; border-radius: 6px;
+}
+li.item:hover .grip, .grip:focus-visible { opacity: 1; }
+li.dragging {
+  background: var(--surface); box-shadow: 0 10px 28px rgba(16, 24, 40, .22), 0 0 0 1.5px var(--accent);
+  position: relative; z-index: 2; border-radius: 10px; will-change: transform;
+}
+li.item.shifting { will-change: transform; }
+li.dragging .grip { opacity: 1; cursor: grabbing; }
+body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.week { display: flex; gap: 3px; align-items: center; }
+.week i { width: 14px; height: 14px; border-radius: 4px; background: var(--line); display: block; }
+.week i.off { background: transparent; border: 1px dashed var(--line); }
+.week i.part { background: var(--routine-soft); }
+.week i.full { background: var(--done); }
+.week i.today { outline: 1.5px solid var(--muted); outline-offset: 1px; }
+.inline-num { width: 64px !important; padding: 1px 6px !important; font-size: 0.78rem !important; }
+.inline-unit { width: 80px !important; padding: 1px 6px !important; font-size: 0.78rem !important; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } .progress.pop .progress-label { animation: none; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Yapılacaklar</h1>
+      <div class="date" id="today"></div>
+    </div>
+    <div class="progress" id="progress">
+      <div class="progress-label" id="progressLabel" aria-live="polite"></div>
+      <div class="bar"><i id="progressBar"></i></div>
+    </div>
+  </header>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <div class="add-row">
+      <input type="text" class="main" id="newText" placeholder="Yeni görev ekle…" aria-label="Görev" maxlength="200">
+      <button class="btn-primary" type="submit">Ekle</button>
+    </div>
+    <div class="add-row">
+      <span class="opt">
+        <label class="opt-label" for="newDate">Tarih</label>
+        <input type="date" id="newDate">
+      </span>
+      <span class="opt">
+        <span class="opt-label">Tekrar</span>
+        <span id="dayPicker" class="days" role="group" aria-label="Tekrar günleri"></span>
+      </span>
+    </div>
+    <div class="add-row" id="amountRow" hidden>
+      <span class="opt">
+        <label class="opt-label" for="newTarget">Günlük miktar</label>
+        <input type="number" id="newTarget" min="1" max="99999" placeholder="yok">
+        <input type="text" class="small" id="newUnit" placeholder="sayfa, bardak…" maxlength="20" aria-label="Birim">
+      </span>
+      <span class="form-hint">İsteğe bağlı. Boş bırakırsan tek tıkla işaretlenir.</span>
+    </div>
+    <div class="add-row">
+      <span class="form-hint" id="formHint"></span>
+      <button type="button" class="mini-link" id="clearOpts" hidden>Seçimleri temizle</button>
+    </div>
+  </form>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="today" id="t-today">Bugün <span class="count" id="c-today"></span></button>
+    <button class="tab" role="tab" data-tab="future" id="t-future">Gelecek <span class="count" id="c-future"></span></button>
+    <button class="tab" role="tab" data-tab="routines" id="t-routines">Rutinler <span class="count" id="c-routines"></span></button>
+    <span class="spacer"></span>
+    <button class="link" id="clearDone" type="button">Tamamlananları temizle</button>
+  </div>
+
+  <div class="panel" id="panel"></div>
+  <p class="hint" id="hint"></p>
+  <p class="hint day-start">
+    <label for="dayStart">Yeni gün saat</label>
+    <select id="dayStart"></select>
+    <span>başlar. Rutinler ve günlük sayaçlar bu saatte yenilenir.</span>
+  </p>
+</div>
+
+<script>
+(function () {
+  const KEY = "yapilacaklar.v2";
+  const OLD_KEY = "yapilacaklar.v1";
+  const $ = (id) => document.getElementById(id);
+  // Pazartesiden başlayan gün sırası; değerler JS getDay() (0 = Pazar)
+  const DAYS = [[1, "Pzt"], [2, "Sal"], [3, "Çar"], [4, "Per"], [5, "Cum"], [6, "Cmt"], [0, "Paz"]];
+  const ALL_DAYS = [1, 2, 3, 4, 5, 6, 0];
+  const DAY_LONG = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+  const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+
+  const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+  const parse = (s) => new Date(s + "T00:00:00");
+  // Yeni gün gece yarısı değil, seçilen saatte başlar (varsayılan 02:00).
+  // Örn. 01:30'da hâlâ "dün" sayılır; rutinler ve sayaçlar 02:00'de yenilenir.
+  let dayStartHour = 2;
+  const logicalNow = () => new Date(Date.now() - dayStartHour * 3600000);
+  const todayISO = () => iso(logicalNow());
+  const addDays = (n, from) => { const d = from ? parse(from) : logicalNow(); d.setDate(d.getDate() + n); return iso(d); };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const clampTarget = (v) => { const n = parseInt(v, 10); return n > 0 ? Math.min(99999, n) : null; };
+
+  function sample() {
+    return {
+      todos: [
+        { id: uid(), text: "Örnek: Market alışverişi yap", done: false, due: null },
+        { id: uid(), text: "Örnek: Faturaları öde", done: false, due: addDays(-1) },
+        { id: uid(), text: "Örnek: Doktor randevusu", done: false, due: addDays(2) },
+        { id: uid(), text: "Örnek: Annemin doğum günü hediyesi", done: false, due: addDays(9) },
+      ],
+      routines: [
+        { id: uid(), text: "Örnek: Erken kalk", days: ALL_DAYS.slice(), start: null, target: null, unit: "", log: {} },
+        { id: uid(), text: "Örnek: Bol su iç", days: ALL_DAYS.slice(), start: null, target: 8, unit: "bardak", log: {} },
+        { id: uid(), text: "Örnek: Kitap oku", days: ALL_DAYS.slice(), start: null, target: 300, unit: "sayfa", log: {} },
+        { id: uid(), text: "Örnek: Spora git", days: [1, 3, 5], start: null, target: null, unit: "", log: {} },
+      ],
+    };
+  }
+
+  // --- Yükle ve eski sürümleri yeni yapıya taşı ---
+  let state;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = JSON.parse(raw);
+    else {
+      const old = localStorage.getItem(OLD_KEY);
+      state = old ? { todos: JSON.parse(old), routines: [] } : sample();
+    }
+  } catch (e) { state = sample(); }
+  state.todos = state.todos || [];
+  state.settings = state.settings || {};
+  if (typeof state.settings.dayStart !== "number") state.settings.dayStart = 2;
+  dayStartHour = state.settings.dayStart;
+  state.routines = (state.routines || []).map((r) => {
+    if (!r.log) { r.log = {}; (r.doneDates || []).forEach((d) => { r.log[d] = 1; }); }
+    delete r.doneDates;
+    if (r.target === undefined) r.target = null;
+    if (r.unit === undefined) r.unit = "";
+    if (r.start === undefined) r.start = null;
+    return r;
+  });
+  // Önceki sürümdeki "Hedefler" artık her gün tekrarlanan rutin
+  if (state.goals) {
+    state.goals.forEach((g) => state.routines.push({
+      id: g.id || uid(), text: g.text, days: ALL_DAYS.slice(), start: null,
+      target: g.target > 1 ? g.target : null, unit: g.unit || "", log: g.log || {},
+    }));
+    delete state.goals;
+  }
+
+  let tab = "today", newDays = [];
+  let prevState = null; // ilerleme durumu: konfetiyi yalnızca "tamamlandı"ya geçişte patlatmak için
+  try { tab = localStorage.getItem(KEY + ".tab") || "today"; } catch (e) {}
+  if (!["today", "future", "routines"].includes(tab)) tab = "today";
+
+  const save = () => {
+    const cutoff = addDays(-400);
+    state.routines.forEach((r) => { for (const k in r.log) if (k < cutoff) delete r.log[k]; });
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  };
+  const setTab = (t) => { tab = t; try { localStorage.setItem(KEY + ".tab", t); } catch (e) {} };
+
+  const fmtShort = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" });
+  const fmtLong = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  const nf = new Intl.NumberFormat("tr-TR");
+
+  function relLabel(due) {
+    const diff = Math.round((parse(due) - parse(todayISO())) / 86400000);
+    if (diff === 1) return "Yarın · " + fmtLong.format(parse(due));
+    return fmtLong.format(parse(due)) + ` · ${diff} gün sonra`;
+  }
+  function daysText(days) {
+    const set = new Set(days);
+    if (set.size === 7) return "Her gün";
+    if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return "Hafta içi";
+    if (set.size === 2 && set.has(0) && set.has(6)) return "Hafta sonu";
+    return DAYS.filter(([v]) => set.has(v)).map(([, l]) => l).join(", ");
+  }
+
+  // --- Rutin mantığı ---
+  const today = () => todayISO();
+  const scheduledOn = (r, d) => r.days.includes(parse(d).getDay()) && (!r.start || r.start <= d);
+  const routineActive = (r) => scheduledOn(r, today());
+  const amountOn = (r, d = today()) => r.log[d] || 0;
+  const doneOn = (r, d = today()) => amountOn(r, d) >= (r.target || 1);
+  function setAmount(r, v) {
+    const d = today(); v = Math.max(0, Math.round(v) || 0);
+    if (v) r.log[d] = v; else delete r.log[d];
+    save(); render();
+  }
+  function streak(r) {
+    let n = 0, d = today();
+    if (!doneOn(r, d)) d = addDays(-1);
+    for (let i = 0; i < 400; i++, d = addDays(-1, d)) {
+      if (r.start && d < r.start) break;
+      if (!r.days.includes(parse(d).getDay())) continue;
+      if (doneOn(r, d)) n++; else break;
+    }
+    return n;
+  }
+  function nextOccurrence(r) {
+    const t = today();
+    const from = r.start && r.start > t ? r.start : addDays(1);
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(i, from);
+      if (r.days.includes(parse(d).getDay())) {
+        if (d === addDays(1)) return "Yarın";
+        const diff = Math.round((parse(d) - parse(t)) / 86400000);
+        return diff < 7 ? DAY_LONG[parse(d).getDay()] : fmtLong.format(parse(d));
+      }
+    }
+    return "";
+  }
+
+  const todayTodos = () => state.todos.filter((t) => !t.due || t.due <= today());
+  const futureTodos = () => state.todos.filter((t) => t.due && t.due > today()).sort((a, b) => a.due.localeCompare(b.due));
+  const todayRoutines = () => state.routines.filter(routineActive);
+
+  // --- DOM yardımcıları ---
+  const span = (cls, txt) => { const s = document.createElement("span"); s.className = cls; s.textContent = txt; return s; };
+  const list = () => { const ul = document.createElement("ul"); ul.className = "list"; return ul; };
+  const emptyList = (msg) => { const ul = list(); const li = document.createElement("li"); li.className = "empty"; li.textContent = msg; ul.appendChild(li); return ul; };
+  const groupTitle = (txt) => { const h = document.createElement("h2"); h.className = "group-title"; h.textContent = txt; return h; };
+  const CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function makeBody(text, onRename, rows) {
+    const body = document.createElement("div"); body.className = "body";
+    const t = document.createElement("span"); t.className = "text"; t.textContent = text;
+    t.title = "Düzenlemek için çift tıkla";
+    t.ondblclick = () => startEdit(text, body, t, onRename);
+    body.appendChild(t);
+    (rows || []).forEach((row) => {
+      if (row instanceof Node) { body.appendChild(row); return; }
+      if (!row.length) return;
+      const m = document.createElement("div"); m.className = "meta";
+      row.forEach((n) => m.appendChild(n)); body.appendChild(m);
+    });
+    return body;
+  }
+  function checkBtn(done, onToggle) {
+    const b = document.createElement("button");
+    b.className = "check"; b.type = "button"; b.innerHTML = CHECK_SVG;
+    b.setAttribute("aria-label", done ? "Tamamlanmadı olarak işaretle" : "Tamamlandı olarak işaretle");
+    b.onclick = onToggle; return b;
+  }
+  function delBtn(onDelete) {
+    const del = document.createElement("button");
+    del.className = "del"; del.type = "button"; del.setAttribute("aria-label", "Sil"); del.textContent = "×";
+    del.onclick = onDelete; return del;
+  }
+  function dayButtons(selected, onToggleDay, onAll, small) {
+    const wrap = document.createElement("span"); wrap.className = "days";
+    const all = document.createElement("button");
+    all.type = "button"; all.className = "day all" + (small ? " sm" : ""); all.textContent = "Her gün";
+    all.setAttribute("aria-pressed", String(selected.length === 7));
+    all.onclick = onAll; wrap.appendChild(all);
+    DAYS.forEach(([v, l]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "day" + (small ? " sm" : ""); b.textContent = l;
+      b.setAttribute("aria-label", DAY_LONG[v]);
+      b.setAttribute("aria-pressed", String(selected.includes(v)));
+      b.onclick = () => onToggleDay(v); wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  // --- Sürükleyerek sıralama ---
+  const GRIP_SVG = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></g></svg>';
+  const idsIn = (ul) => [...ul.children].filter((li) => li.dataset.id).map((li) => li.dataset.id);
+
+  // Listede görünen öğelerin yeni sırasını tam diziye uygula (görünmeyenler yerinde kalır)
+  function applyOrder(kind, ids) {
+    const arr = kind === "todo" ? state.todos : state.routines;
+    const set = new Set(ids), byId = new Map(arr.map((x) => [x.id, x]));
+    const slots = []; arr.forEach((x, i) => { if (set.has(x.id)) slots.push(i); });
+    slots.forEach((slot, k) => { arr[slot] = byId.get(ids[k]); });
+    save();
+  }
+
+  function gripFor(kind) {
+    const g = document.createElement("button");
+    g.type = "button"; g.className = "grip"; g.innerHTML = GRIP_SVG;
+    g.setAttribute("aria-label", "Sırayı değiştir: sürükle ya da ok tuşlarını kullan");
+    g.title = "Basılı tut ve sürükle";
+    g.addEventListener("pointerdown", (e) => startDrag(e, g, kind));
+    g.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const li = g.closest("li"), ul = li.parentNode;
+      const sib = e.key === "ArrowUp" ? li.previousElementSibling : li.nextElementSibling;
+      if (!sib) return;
+      if (e.key === "ArrowUp") ul.insertBefore(li, sib); else ul.insertBefore(sib, li);
+      applyOrder(kind, idsIn(ul)); render();
+      const ng = document.querySelector(`li[data-id="${li.dataset.id}"] .grip`); if (ng) ng.focus();
+    });
+    return g;
+  }
+
+  // Akıcı sürükleme: tutulan satır parmağı/fareyi takip eder, diğerleri kayarak yer açar.
+  // DOM sürükleme bitene kadar değişmez; sonunda sıra kaydedilir.
+  const EASE = "transform .2s cubic-bezier(.2, .8, .2, 1)";
+  const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function startDrag(e, g, kind) {
+    if (e.button) return;
+    e.preventDefault();
+    const li = g.closest("li"), ul = li.parentNode;
+    const items = [...ul.children].filter((x) => x.dataset.id);
+    if (items.length < 2) return;
+    const from = items.indexOf(li);
+    const sy0 = window.scrollY;
+    const rects = items.map((x) => { const r = x.getBoundingClientRect(); return { top: r.top + sy0, h: r.height }; });
+    const self = rects[from], last = rects[rects.length - 1];
+    const minDy = rects[0].top - self.top;
+    const maxDy = last.top + last.h - (self.top + self.h);
+    const startY = e.clientY + sy0;
+    const anim = reduceMotion() ? "none" : EASE;
+    let lastY = e.clientY, to = from, raf = 0, active = true;
+
+    try { g.setPointerCapture(e.pointerId); } catch (err) {}
+    li.classList.add("dragging"); document.body.classList.add("is-dragging");
+    li.style.transition = "none";
+    items.forEach((x) => { if (x !== li) { x.classList.add("shifting"); x.style.transition = anim; } });
+
+    const frame = () => {
+      if (!active) return;
+      const edge = 70;
+      if (lastY < edge) window.scrollBy(0, -Math.ceil((edge - lastY) / 5));
+      else if (lastY > window.innerHeight - edge) window.scrollBy(0, Math.ceil((lastY - (window.innerHeight - edge)) / 5));
+
+      const dy = Math.max(minDy, Math.min(maxDy, lastY + window.scrollY - startY));
+      li.style.transform = `translateY(${dy}px)`;
+
+      const center = self.top + dy + self.h / 2;
+      let t = from;
+      for (let i = 0; i < items.length; i++) {
+        if (i === from) continue;
+        const mid = rects[i].top + rects[i].h / 2;
+        if (i < from && center < mid) { t = i; break; }
+        if (i > from && center > mid) t = i;
+      }
+      if (t !== to) {
+        to = t;
+        items.forEach((x, i) => {
+          if (x === li) return;
+          let s = 0;
+          if (from < to && i > from && i <= to) s = -self.h;
+          if (from > to && i >= to && i < from) s = self.h;
+          x.style.transform = s ? `translateY(${s}px)` : "";
+        });
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const move = (ev) => { lastY = ev.clientY; };
+    const end = () => {
+      active = false; cancelAnimationFrame(raf);
+      g.removeEventListener("pointermove", move);
+      g.removeEventListener("pointerup", end);
+      g.removeEventListener("pointercancel", end);
+      // Tutulan satırı yeni yerine yumuşakça oturt, sonra sırayı kaydet
+      let final = 0;
+      if (to > from) for (let i = from + 1; i <= to; i++) final += rects[i].h;
+      else for (let i = to; i < from; i++) final -= rects[i].h;
+      li.style.transition = anim;
+      li.style.transform = `translateY(${final}px)`;
+      setTimeout(() => {
+        document.body.classList.remove("is-dragging");
+        if (to !== from) {
+          const ids = items.map((x) => x.dataset.id);
+          const [moved] = ids.splice(from, 1); ids.splice(to, 0, moved);
+          applyOrder(kind, ids);
+        }
+        render();
+      }, anim === "none" ? 0 : 200);
+    };
+    g.addEventListener("pointermove", move);
+    g.addEventListener("pointerup", end);
+    g.addEventListener("pointercancel", end);
+    raf = requestAnimationFrame(frame);
+  }
+
+  // Google Takvim'de görevin adı ve tarihi dolu, tüm gün süren bir etkinlik açar
+  function calendarLink(t) {
+    const a = document.createElement("a");
+    const startD = t.due.replace(/-/g, ""), endD = addDays(1, t.due).replace(/-/g, "");
+    const q = new URLSearchParams({
+      action: "TEMPLATE", text: t.text, dates: `${startD}/${endD}`,
+      details: "Yapılacaklar listemden eklendi.",
+    });
+    a.href = "https://calendar.google.com/calendar/render?" + q.toString();
+    a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "cal-link";
+    a.title = "Google Takvim'de aç, kaydedince hatırlatma gelir";
+    a.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2" width="10" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1 5h10M4 1v2.2M8 1v2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+    a.append(" Google Takvim");
+    return a;
+  }
+
+  // --- Cihazın kendi takvimi: .ics dosyası ---
+
+  function icsFor(t) {
+    const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const d1 = t.due.replace(/-/g, ""), d2 = addDays(1, t.due).replace(/-/g, "");
+    return [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yapilacaklar Listem//TR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:${t.id}-${d1}@yapilacaklar`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${d1}`, `DTEND;VALUE=DATE:${d2}`,
+      `SUMMARY:${esc(t.text)}`, "DESCRIPTION:Yapılacaklar listemden eklendi.",
+      // Hatırlatma: o gün saat 09:00
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(t.text)}`, "TRIGGER:PT9H", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+  }
+
+  function icsButton(t) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "cal-link";
+    b.title = "Telefonunun veya bilgisayarının takvimine eklemek için dosyayı aç";
+    b.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v6M3.5 5.2L6 7.7l2.5-2.5M2 10.5h8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.append(" Takvime ekle");
+    b.onclick = async () => {
+      const name = (t.text.replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 40) || "gorev") + ".ics";
+      const data = icsFor(t);
+      const url = URL.createObjectURL(new Blob([data], { type: "text/calendar" }));
+      const a = document.createElement("a"); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast("Dosya indirildi. Açınca takvimine eklenir.");
+    };
+    return b;
+  }
+
+  let toastTimer = 0;
+  function toast(msg) {
+    let el = $("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+  }
+
+  // --- Öğeler ---
+  function todoItem(t, opts = {}) {
+    const meta = [];
+    if (t.due) {
+      if (t.due < today() && !t.done) meta.push(span("overdue", "Gecikti · " + fmtShort.format(parse(t.due))));
+      else if (t.due === today()) meta.push(span("today-tag", "Bugün"));
+    }
+    if (opts.dateEditor) {
+      const d = document.createElement("input"); d.type = "date"; d.value = t.due; d.id = "due-" + t.id;
+      d.setAttribute("aria-label", "Tarihi değiştir");
+      d.onchange = () => { t.due = d.value || null; save(); render(); };
+      meta.push(d);
+      if (t.due) { const ics = icsButton(t); if (ics) meta.push(ics); meta.push(calendarLink(t)); }
+    }
+    const li = document.createElement("li");
+    li.className = "item" + (t.done ? " done" : "");
+    li.dataset.id = t.id;
+    if (!opts.dateEditor) li.appendChild(gripFor("todo"));
+    li.append(
+      checkBtn(t.done, () => { t.done = !t.done; save(); render(); }),
+      makeBody(t.text, (v) => { t.text = v; }, [meta]),
+      delBtn(() => { state.todos = state.todos.filter((x) => x.id !== t.id); save(); render(); })
+    );
+    return li;
+  }
+
+  // Bugün görünümündeki rutin: miktarsızsa tik, miktarlıysa yazarak ekleme
+  function routineTodayItem(r) {
+    const c = amountOn(r), done = doneOn(r);
+    const li = document.createElement("li");
+    li.className = "item routine" + (done ? " done" : "");
+    li.dataset.id = r.id;
+    li.appendChild(gripFor("routine"));
+    const s = streak(r);
+    const meta = [span("pill", "Rutin"), span("", daysText(r.days))];
+    if (s >= 2) meta.push(span("streak", `${s} gündür aralıksız`));
+
+    li.appendChild(checkBtn(done, () => setAmount(r, done ? 0 : (r.target || 1))));
+
+    if (!r.target) {
+      li.appendChild(makeBody(r.text, (v) => { r.text = v; }, [meta]));
+    } else {
+      const gb = document.createElement("div"); gb.className = "gbar";
+      const fill = document.createElement("i"); fill.style.width = Math.min(100, c / r.target * 100) + "%"; gb.appendChild(fill);
+      const amt = span("amount", `${nf.format(c)} / ${nf.format(r.target)} ${r.unit || ""}`.trim());
+      li.appendChild(makeBody(r.text, (v) => { r.text = v; }, [[amt], gb, meta]));
+
+      const st = document.createElement("div"); st.className = "stepper";
+      const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−";
+      minus.setAttribute("aria-label", "Bir azalt"); minus.disabled = c === 0; minus.onclick = () => setAmount(r, c - 1);
+      const f = document.createElement("form"); f.autocomplete = "off";
+      const inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "numeric"; inp.maxLength = 6;
+      inp.id = "amt-" + r.id; inp.placeholder = "+ ekle";
+      // Yazmaya başlayınca birim sayının yanında görünsün: "200 ml"
+      const suffix = span("unit-suffix", r.unit || ""); suffix.hidden = true;
+      const sync = () => {
+        const has = inp.value.length > 0;
+        f.classList.toggle("has-value", has);
+        suffix.hidden = !has || !r.unit;
+        inp.style.width = has ? (inp.value.length + 0.4) + "ch" : "";
+      };
+      f.onclick = () => inp.focus();
+      inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ""); sync(); }; inp.setAttribute("aria-label", `Eklenecek miktar (${r.unit || "adet"})`);
+      inp.title = "Bir sayı yaz ve Enter'a bas, mevcut miktara eklenir";
+      // Enter hem change hem submit tetikleyebilir; miktar yalnızca bir kez eklensin
+      let used = false;
+      const commit = () => { if (used) return; const n = parseInt(inp.value, 10); if (n) { used = true; setAmount(r, c + n); } };
+      f.onsubmit = (e) => { e.preventDefault(); commit(); };
+      inp.onchange = commit;
+      f.append(inp, suffix);
+      const plus = document.createElement("button"); plus.type = "button"; plus.className = "plus"; plus.textContent = "+";
+      plus.setAttribute("aria-label", "Bir artır"); plus.onclick = () => setAmount(r, c + 1);
+      st.append(minus, f, plus);
+      li.appendChild(st);
+    }
+    li.appendChild(delBtn(() => { state.routines = state.routines.filter((x) => x.id !== r.id); save(); render(); }));
+    return li;
+  }
+
+  // Rutinler sekmesindeki düzenlenebilir satır
+  function routineManageItem(r) {
+    const li = document.createElement("li"); li.className = "item routine";
+    li.dataset.id = r.id;
+    li.appendChild(gripFor("routine"));
+    const picker = dayButtons(r.days,
+      (v) => {
+        if (r.days.includes(v)) { if (r.days.length === 1) return; r.days = r.days.filter((x) => x !== v); }
+        else r.days = r.days.concat(v);
+        save(); render();
+      },
+      () => { r.days = r.days.length === 7 ? [1] : ALL_DAYS.slice(); save(); render(); },
+      true);
+
+    const tgt = document.createElement("input");
+    tgt.type = "number"; tgt.min = "1"; tgt.max = "99999"; tgt.className = "inline-num"; tgt.id = "tg-" + r.id;
+    tgt.value = r.target || ""; tgt.placeholder = "yok"; tgt.setAttribute("aria-label", "Günlük miktar");
+    tgt.onchange = () => { r.target = clampTarget(tgt.value); save(); render(); };
+    const unit = document.createElement("input");
+    unit.type = "text"; unit.className = "small inline-unit"; unit.id = "un-" + r.id; unit.maxLength = 20;
+    unit.value = r.unit || ""; unit.placeholder = "birim"; unit.setAttribute("aria-label", "Birim");
+    unit.onchange = () => { r.unit = unit.value.trim(); save(); render(); };
+
+    const week = document.createElement("span"); week.className = "week";
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(-i), cell = document.createElement("i");
+      const label = `${DAY_SHORT[parse(d).getDay()]} ${fmtShort.format(parse(d))}`;
+      if (!scheduledOn(r, d)) { cell.className = "off"; cell.title = label + ": plan yok"; }
+      else {
+        const c = amountOn(r, d);
+        cell.className = doneOn(r, d) ? "full" : c > 0 ? "part" : "";
+        cell.title = r.target ? `${label}: ${c} / ${r.target}` : `${label}: ${c ? "yapıldı" : "yapılmadı"}`;
+      }
+      if (i === 0) cell.classList.add("today");
+      week.appendChild(cell);
+    }
+
+    let status;
+    if (r.start && r.start > today()) status = span("", "Başlangıç: " + fmtShort.format(parse(r.start)));
+    else if (routineActive(r)) status = span("today-tag", doneOn(r) ? "Bugün yapıldı ✓" : "Bugün var");
+    else status = span("", "Sıradaki: " + nextOccurrence(r));
+    const s = streak(r);
+
+    li.append(
+      makeBody(r.text, (v) => { r.text = v; }, [
+        [picker],
+        [span("", "Günlük miktar"), tgt, unit],
+        [week, status, s ? span("streak", `${s} gündür aralıksız`) : span("", "")],
+      ]),
+      delBtn(() => { state.routines = state.routines.filter((x) => x.id !== r.id); save(); render(); })
+    );
+    return li;
+  }
+
+  // --- Görünümler ---
+  function renderToday(panel) {
+    // Sıra, kullanıcının sürükleyerek belirlediği sıradır
+    const rs = todayRoutines();
+    const ts = todayTodos();
+    if (!rs.length && !ts.length) { panel.appendChild(emptyList("Bugün için bir şey yok. Yukarıdan ekleyebilirsin.")); return; }
+    // Önce bugünün yapılacakları, altında rutinler
+    if (ts.length) {
+      panel.appendChild(groupTitle("Bugün yapılacaklar"));
+      const ul = list(); ts.forEach((t) => ul.appendChild(todoItem(t))); panel.appendChild(ul);
+    }
+    if (rs.length) {
+      panel.appendChild(groupTitle("Bugünün rutinleri"));
+      const ul = list(); rs.forEach((r) => ul.appendChild(routineTodayItem(r))); panel.appendChild(ul);
+    }
+  }
+
+  function renderFuture(panel) {
+    const fs = futureTodos();
+    if (!fs.length) { panel.appendChild(emptyList("İleri tarihli görev yok. Görev eklerken bir tarih seçersen burada görünür.")); return; }
+    let cur = null, ul = null;
+    fs.forEach((t) => {
+      if (t.due !== cur) { cur = t.due; panel.appendChild(groupTitle(relLabel(t.due))); ul = list(); panel.appendChild(ul); }
+      ul.appendChild(todoItem(t, { dateEditor: true }));
+    });
+  }
+
+  function renderRoutines(panel) {
+    if (!state.routines.length) { panel.appendChild(emptyList("Henüz rutin yok. Görev eklerken tekrar günlerini seçersen rutin olur.")); return; }
+    const ul = list(); state.routines.forEach((r) => ul.appendChild(routineManageItem(r))); panel.appendChild(ul);
+  }
+
+  function render() {
+    $("today").textContent = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(logicalNow());
+    const panel = $("panel"); panel.innerHTML = "";
+    if (tab === "future") renderFuture(panel);
+    else if (tab === "routines") renderRoutines(panel);
+    else renderToday(panel);
+
+    const rs = todayRoutines(), ts = todayTodos();
+    const total = rs.length + ts.length;
+    const done = rs.filter((r) => doneOn(r)).length + ts.filter((t) => t.done).length;
+    $("c-today").textContent = total - done;
+    $("c-future").textContent = futureTodos().length;
+    $("c-routines").textContent = state.routines.length;
+    document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    $("clearDone").hidden = !(tab === "today" && ts.some((t) => t.done));
+    $("progressLabel").textContent = total ? `Bugün: ${done} / ${total} tamamlandı` : "Bugün görev yok";
+    $("progressBar").style.width = total ? (done / total * 100) + "%" : "0";
+    const pstate = !total ? "" : done === 0 ? "none" : done < total ? "some" : "all";
+    $("progress").dataset.state = pstate;
+    // Hepsi o an tamamlandıysa kutla (sayfa açılışında değil)
+    if (pstate === "all" && prevState !== null && prevState !== "all") celebrate();
+    prevState = pstate;
+    $("hint").textContent =
+      tab === "routines" ? "Günleri ve günlük miktarı buradan değiştirebilirsin. Kareler son 7 günü gösterir; yeşil olanlar tamamlanan günler, kesikli olanlar plansız günler." :
+      tab === "today" && rs.some((r) => r.target) ? "Soldaki noktalı tutamacı sürükleyerek sırayı değiştir. Miktarlı rutinlerde kutuya sayı yazıp Enter'a bas, o kadar eklenir." :
+      tab === "today" ? "Soldaki noktalı tutamacı sürükleyerek sırayı değiştir. Düzenlemek için çift tıkla." :
+      "Düzenlemek için bir şeyin üstüne çift tıkla. Her şey bu tarayıcıda saklanır.";
+  }
+
+  function startEdit(old, body, textEl, onRename) {
+    const input = document.createElement("input");
+    input.className = "edit"; input.value = old; input.id = "edit-" + uid(); input.maxLength = 200;
+    body.replaceChild(input, textEl); input.focus(); input.select();
+    let finished = false;
+    const finish = (commit) => {
+      if (finished) return; finished = true;
+      const v = input.value.trim();
+      if (commit && v) onRename(v);
+      save(); render();
+    };
+    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); finish(true); } if (e.key === "Escape") finish(false); };
+    input.onblur = () => finish(true);
+  }
+
+  // --- Ekleme formu ---
+  function drawFormDays() {
+    const holder = $("dayPicker"); holder.innerHTML = "";
+    const btns = dayButtons(newDays,
+      (v) => { newDays = newDays.includes(v) ? newDays.filter((x) => x !== v) : newDays.concat(v); drawFormDays(); updateHint(); },
+      () => { newDays = newDays.length === 7 ? [] : ALL_DAYS.slice(); drawFormDays(); updateHint(); });
+    while (btns.firstChild) holder.appendChild(btns.firstChild);
+  }
+
+  function updateHint() {
+    const h = $("formHint"), date = $("newDate").value;
+    const target = clampTarget($("newTarget").value), unit = $("newUnit").value.trim();
+    h.className = "form-hint";
+    $("amountRow").hidden = !newDays.length;
+    if (newDays.length) {
+      h.classList.add("routine");
+      h.textContent = `Rutin: ${daysText(newDays)}` +
+        (target ? `, günde ${nf.format(target)} ${unit}`.trimEnd() : "") +
+        (date ? `, ${fmtShort.format(parse(date))} tarihinden itibaren.` : ".");
+    } else if (date) {
+      h.textContent = date > today() ? `${relLabel(date)}. O güne kadar Gelecek'te bekler.` : "Bugün listesine eklenir.";
+    } else h.textContent = "Tarih seçmezsen bugüne eklenir. Gün seçersen rutin olur.";
+    $("clearOpts").hidden = !(newDays.length || date);
+  }
+  ["newDate", "newTarget", "newUnit"].forEach((id) => $(id).addEventListener("input", updateHint));
+  $("clearOpts").onclick = () => {
+    newDays = []; $("newDate").value = ""; $("newTarget").value = ""; $("newUnit").value = "";
+    drawFormDays(); updateHint();
+  };
+
+  $("addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("newText").value.trim();
+    if (!v) { $("newText").focus(); return; }
+    const date = $("newDate").value || null;
+    if (newDays.length) {
+      const r = { id: uid(), text: v, days: newDays.slice(), start: date,
+        target: clampTarget($("newTarget").value), unit: $("newUnit").value.trim(), log: {} };
+      state.routines.unshift(r);
+      setTab(routineActive(r) ? "today" : "routines");
+    } else {
+      state.todos.unshift({ id: uid(), text: v, done: false, due: date });
+      setTab(date && date > today() ? "future" : "today");
+    }
+    $("newText").value = "";
+    $("clearOpts").click();
+    save(); render(); $("newText").focus();
+  });
+
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { setTab(b.dataset.tab); render(); }));
+
+  $("clearDone").addEventListener("click", () => {
+    const t = today();
+    state.todos = state.todos.filter((x) => !(x.done && (!x.due || x.due <= t)));
+    save(); render();
+  });
+
+  // Gece yarısı geçince listeyi yenile
+  let lastDay = today();
+  const dayCheck = () => { if (today() !== lastDay) { lastDay = today(); render(); updateHint(); } };
+  setInterval(dayCheck, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) dayCheck(); });
+
+  // Gün başlangıç saati seçimi
+  const ds = $("dayStart");
+  for (let h = 0; h <= 6; h++) {
+    const o = document.createElement("option");
+    o.value = String(h); o.textContent = String(h).padStart(2, "0") + ":00";
+    ds.appendChild(o);
+  }
+  ds.value = String(dayStartHour);
+  ds.onchange = () => {
+    dayStartHour = state.settings.dayStart = parseInt(ds.value, 10) || 0;
+    lastDay = today();
+    save(); render(); updateHint();
+  };
+
+  drawFormDays(); updateHint(); save(); render();
+
+  // --- Konfeti ---
+  function celebrate() {
+    const p = $("progress");
+    p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop");
+    // Windows'ta "Animasyon efektleri" kapalıysa tarayıcı "hareketi azalt" der.
+    // Konfetiyi yine de gösteriyoruz, sadece daha kısa ve sade.
+    const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const old = $("confetti"); if (old) old.remove();
+    const cv = document.createElement("canvas"); cv.id = "confetti";
+    document.body.appendChild(cv);
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+
+    const css = getComputedStyle(document.documentElement);
+    const colors = ["--done", "--warn", "--accent", "--routine", "--danger", "--overdue"]
+      .map((v) => css.getPropertyValue(v).trim()).filter(Boolean);
+    const r = $("progressLabel").getBoundingClientRect();
+    const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+
+    const parts = Array.from({ length: calm ? 45 : 90 }, () => {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
+      return {
+        x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4,
+        w: 5 + Math.random() * 5, h: 3 + Math.random() * 4,
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.35,
+        c: colors[(Math.random() * colors.length) | 0], round: Math.random() < 0.3,
+      };
+    });
+    // Hız ekranın yenileme hızından bağımsız: 120/144 Hz ekranlarda da aynı yavaşlıkta
+    const start = performance.now(), life = calm ? 2000 : 3000;
+    let prev = start;
+    const tick = (now) => {
+      const t = now - start;
+      const k = Math.min(3, (now - prev) / 16.67); prev = now;
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - life * 0.6) / (life * 0.4));
+      for (const q of parts) {
+        const drag = Math.pow(0.975, k);
+        q.vx *= drag; q.vy = q.vy * drag + 0.09 * k;
+        q.x += q.vx * k + Math.sin((t + q.rot * 500) / 300) * 0.4 * k; // hafif sallanarak süzülme
+        q.y += q.vy * k; q.rot += q.vr * 0.6 * k;
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c;
+        if (q.round) { ctx.beginPath(); ctx.arc(0, 0, q.h / 1.5, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h);
+        ctx.restore();
+      }
+      if (t < life) requestAnimationFrame(tick); else cv.remove();
+    };
+    requestAnimationFrame(tick);
+  }
+})();
+</script>
+</body>
+</html>
