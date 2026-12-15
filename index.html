@@ -165,7 +165,12 @@ li.item:first-child { border-top: 0; }
   flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line);
   background: transparent; display: grid; place-items: center; padding: 0; color: transparent;
 }
-.check:hover { border-color: var(--done); }
+/* Görünen kutu küçük kalır, dokunma alanı büyür */
+.check { position: relative; }
+.check::before { content: ""; position: absolute; inset: -13px -12px -13px -6px; }
+/* Dokunmatik ekranda :hover, ilk dokunuşu yutabiliyor; yalnızca fareyle kullan */
+@media (hover: hover) { .check:hover { border-color: var(--done); } }
+button, a, label, select { touch-action: manipulation; }
 li.routine .check { border-radius: 6px; }
 li.done .check { background: var(--done); border-color: var(--done); color: var(--surface); }
 .body { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -196,7 +201,8 @@ button.cal-link { border: 0; cursor: pointer; font-family: inherit; }
 .cal-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .edit { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; width: 100%; }
 .del { flex: none; background: none; border: 0; color: var(--muted); font-size: 1.2rem; line-height: 1; padding: 4px 6px; border-radius: 6px; opacity: .5; }
-li.item:hover .del, .del:focus-visible { opacity: 1; }
+@media (hover: hover) { li.item:hover .del { opacity: 1; } }
+.del:focus-visible { opacity: 1; }
 .del:hover { color: var(--danger); }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
 .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin: 0; }
@@ -216,7 +222,7 @@ li.done .amount { color: var(--done); }
   width: 34px; border: 0; background: transparent; color: var(--muted);
   font-size: 1.1rem; line-height: 1; display: grid; place-items: center; padding: 0;
 }
-.stepper button:hover:not(:disabled) { background: var(--routine-soft); color: var(--routine); }
+@media (hover: hover) { .stepper button:hover:not(:disabled) { background: var(--routine-soft); color: var(--routine); } }
 .stepper button.plus { color: var(--routine); font-weight: 600; }
 .stepper form {
   display: flex; align-items: center; justify-content: center; min-width: 84px; padding: 0 10px;
@@ -241,7 +247,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   color: var(--muted); opacity: .45; cursor: grab; touch-action: none; display: grid; place-items: center;
   padding: 0; border-radius: 6px;
 }
-li.item:hover .grip, .grip:focus-visible { opacity: 1; }
+@media (hover: hover) { li.item:hover .grip { opacity: 1; } }
+.grip:focus-visible { opacity: 1; }
 li.dragging {
   background: var(--surface); box-shadow: 0 10px 28px rgba(16, 24, 40, .22), 0 0 0 1.5px var(--accent);
   position: relative; z-index: 2; border-radius: 10px; will-change: transform;
@@ -431,6 +438,13 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   const routineActive = (r) => scheduledOn(r, today());
   const amountOn = (r, d = today()) => r.log[d] || 0;
   const doneOn = (r, d = today()) => amountOn(r, d) >= (r.target || 1);
+  // Parmak ya da fare basılıyken (ve tıklama işlenene kadar) liste yeniden çizilmesin
+  let pressing = false, pressTimer = 0;
+  document.addEventListener("pointerdown", () => { clearTimeout(pressTimer); pressing = true; }, true);
+  for (const ev of ["pointerup", "pointercancel"]) {
+    document.addEventListener(ev, () => { clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressing = false; }, 350); }, true);
+  }
+
   function setAmount(r, v) {
     const d = today(); v = Math.max(0, Math.round(v) || 0);
     if (v) r.log[d] = v; else delete r.log[d];
@@ -756,9 +770,11 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
       inp.title = "Bir sayı yaz ve Enter'a bas, mevcut miktara eklenir";
       // Enter hem change hem submit tetikleyebilir; miktar yalnızca bir kez eklensin
       let used = false;
-      const commit = () => { if (used) return; const n = parseInt(inp.value, 10); if (n) { used = true; setAmount(r, c + n); } };
+      const commit = () => { if (used) return; const n = parseInt(inp.value, 10); if (n) { used = true; setAmount(r, amountOn(r) + n); } };
+      // Kutudan başka bir düğmeye dokunarak çıkıldıysa önce o dokunuş işlensin, liste sonra yenilensin
+      const commitAfterTap = () => setTimeout(() => (pressing ? commitAfterTap() : commit()), 60);
       f.onsubmit = (e) => { e.preventDefault(); commit(); };
-      inp.onchange = commit;
+      inp.onchange = commitAfterTap;
       f.append(inp, suffix);
       const plus = document.createElement("button"); plus.type = "button"; plus.className = "plus"; plus.textContent = "+";
       plus.setAttribute("aria-label", "Bir artır"); plus.onclick = () => setAmount(r, c + 1);
@@ -981,7 +997,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   // Eşitleme eklentisinin (varsa) listeye eriştiği yer
   window.todoApp = {
     state, store,
-    busy: () => document.body.classList.contains("is-dragging") || ($("panel").contains(document.activeElement) && document.activeElement.tagName === "INPUT"),
+    busy: () => pressing || document.body.classList.contains("is-dragging") || ($("panel").contains(document.activeElement) && document.activeElement.tagName === "INPUT"),
     refresh() {
       dayStartHour = state.settings.dayStart; ds.value = String(dayStartHour); lastDay = today();
       prevState = null; // başka cihazdan gelen değişiklik için konfeti patlatma
