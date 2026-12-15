@@ -15,6 +15,23 @@ Kurulum gerektirmeyen bir yapılacaklar uygulaması. `index.html` dosyasını ta
 - **Tema:** Açık ve koyu tema, mobil uyumlu.
 - **Eşitleme:** İsteğe bağlı. Giriş yaparsan liste bütün cihazlarında aynı olur.
 
+## Kullanım
+
+Siteyi aç: https://junioremir.github.io/todo-list/
+
+- **iPhone:** Safari'de aç, **Paylaş → Ana Ekrana Ekle**.
+- **Android:** Chrome'da aç, **⋮ → Ana ekrana ekle**.
+
+## Windows widget'ı
+
+Masaüstünde duran küçük pencere: üstte **Yapılacaklar**, altında yalnızca bugünün işleri. Başlığa basınca site açılır. Sitede hesap gerekir.
+
+1. Bu sayfada **Code → Download ZIP** ile indir ve bir klasöre çıkar.
+2. `bilgisayar-widget` klasöründeki `baslat.cmd` dosyasına çift tıkla.
+3. Sitede giriş yap, en altta **Widget bağla**'ya bas ve widget'ta çıkan 6 haneli kodu yaz.
+
+Widget'a sağ tıklayınca hep üstte durma ve bilgisayar açılınca başlama seçenekleri çıkar. Klasörü sonradan taşırsan bu ikinci seçeneği kapatıp yeniden aç.
+
 ## Veriler
 
-Giriş yapmazsan liste yalnızca tarayıcının `localStorage` alanında durur. Giriş yaparsan görevlerin ayrıca bir Supabase veritabanında saklanır. Kendi veritabanını kullanmak için `supabase.sql` dosyasını Supabase'de çalıştır ve `sync.js` başındaki adres ile anahtarı değiştir.
+Giriş yapmazsan liste yalnızca tarayıcının `localStorage` alanında durur. Giriş yaparsan görevlerin ayrıca bir Supabase veritabanında saklanır. Kendi veritabanını kullanmak için `supabase.sql` ve ardından `widget.sql` dosyasını Supabase'de çalıştır; `sync.js` ile `bilgisayar-widget/yapilacaklar-widget.ps1` başındaki adresleri ve anahtarı değiştir.
