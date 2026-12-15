@@ -399,10 +399,12 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   try { tab = localStorage.getItem(KEY + ".tab") || "today"; } catch (e) {}
   if (!["today", "future", "routines"].includes(tab)) tab = "today";
 
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   const save = () => {
     const cutoff = addDays(-400);
     state.routines.forEach((r) => { for (const k in r.log) if (k < cutoff) delete r.log[k]; });
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    store();
+    document.dispatchEvent(new Event("liste-kaydedildi"));
   };
   const setTab = (t) => { tab = t; try { localStorage.setItem(KEY + ".tab", t); } catch (e) {} };
 
@@ -976,6 +978,17 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 
   drawFormDays(); updateHint(); save(); render();
 
+  // Eşitleme eklentisinin (varsa) listeye eriştiği yer
+  window.todoApp = {
+    state, store,
+    busy: () => document.body.classList.contains("is-dragging") || ($("panel").contains(document.activeElement) && document.activeElement.tagName === "INPUT"),
+    refresh() {
+      dayStartHour = state.settings.dayStart; ds.value = String(dayStartHour); lastDay = today();
+      prevState = null; // başka cihazdan gelen değişiklik için konfeti patlatma
+      render(); updateHint();
+    },
+  };
+
   // --- Konfeti ---
   function celebrate() {
     const p = $("progress");
@@ -1080,5 +1093,6 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   }
 })();
 </script>
+<script src="sync.js"></script>
 </body>
 </html>

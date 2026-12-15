@@ -1,6 +1,6 @@
 # Yapılacaklar Listem
 
-Tek dosyalık, kurulum gerektirmeyen bir yapılacaklar uygulaması. `index.html` dosyasını tarayıcıda açman yeterli.
+Kurulum gerektirmeyen bir yapılacaklar uygulaması. `index.html` dosyasını tarayıcıda açman yeterli.
 
 ## Özellikler
 
@@ -13,5 +13,8 @@ Tek dosyalık, kurulum gerektirmeyen bir yapılacaklar uygulaması. `index.html`
 - **Takvime ekle:** Tarihli görevler için `.ics` dosyası ya da Google Takvim bağlantısı.
 - **Gün başlangıcı:** Yeni gün gece yarısı yerine istediğin saatte başlar (varsayılan 02:00).
 - **Tema:** Açık ve koyu tema, mobil uyumlu.
+- **Eşitleme:** İsteğe bağlı. Giriş yaparsan liste bütün cihazlarında aynı olur.
 
-Veriler tarayıcının `localStorage` alanında saklanır. Sunucu yoktur, hiçbir veri dışarı gönderilmez.
+## Veriler
+
+Giriş yapmazsan liste yalnızca tarayıcının `localStorage` alanında durur. Giriş yaparsan görevlerin ayrıca bir Supabase veritabanında saklanır. Kendi veritabanını kullanmak için `supabase.sql` dosyasını Supabase'de çalıştır ve `sync.js` başındaki adres ile anahtarı değiştir.
