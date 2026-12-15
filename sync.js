@@ -181,10 +181,14 @@
 
       const state = app.state;
       if (!state.sync || state.sync.user !== session.user) state.sync = { user: session.user, base: {} };
-      const before = canon([state.todos, state.routines, state.settings]);
-      const out = reconcile(state, rows);
+      // Birleştirmeyi bir kopyada yap. Ekrandaki düğmeler listedeki nesnelere bağlıdır:
+      // nesneler ancak ekran da yeniden çizilecekse değiştirilebilir, yoksa dokunuşlar kaybolur.
+      const next = { todos: state.todos, routines: state.routines, settings: { ...state.settings }, sync: state.sync };
+      const out = reconcile(next, rows);
+      const changed = canon([next.todos, next.routines, next.settings]) !== canon([state.todos, state.routines, state.settings]);
+      if (changed) Object.assign(state, next);
       app.store();
-      if (canon([state.todos, state.routines, state.settings]) !== before) app.refresh();
+      if (changed) app.refresh();
 
       if (out.length) {
         await request("/rest/v1/items?on_conflict=user_id,id", {
