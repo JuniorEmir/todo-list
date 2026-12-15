@@ -247,6 +247,7 @@
         el("div", { className: "sync-row" },
           el("span", { textContent: session.email }),
           el("button", { type: "button", className: "plain", textContent: "Şimdi eşitle", onclick: () => { setStatus("busy"); sync(); } }),
+          el("button", { type: "button", className: "plain", textContent: "Widget bağla", onclick: drawWidgetForm }),
           el("button", { type: "button", className: "plain", textContent: "Çıkış yap", onclick: signOut })));
       setStatus("busy");
     } else {
@@ -293,6 +294,41 @@
     form.onsubmit = (e) => { e.preventDefault(); run(false); };
     create.onclick = () => run(true);
     panel.replaceChildren(form); email.focus();
+  }
+
+  // Widget'ta görünen kodu onaylama (widget.sql)
+  function drawWidgetForm() {
+    const code = el("input", { type: "text", id: "widgetCode", autocomplete: "off", required: true, maxLength: 9, placeholder: "ABC 234" });
+    code.setAttribute("autocapitalize", "characters"); code.spellcheck = false;
+    const note = el("div", { id: "widgetNote" });
+    const say = (text, isError) => { note.setAttribute("role", isError ? "alert" : "status"); note.textContent = text; };
+    const add = el("button", { type: "submit", className: "btn-primary", textContent: "Bağla" });
+    const remove = el("button", { type: "button", className: "plain", hidden: true });
+    const close = el("button", { type: "button", className: "plain", textContent: "Kapat", onclick: () => { drawPanel(); sync(); } });
+    const form = el("form", {}, el("label", {}, "Widget'ta yazan kod", code), add, note, remove, close);
+    const fail = (e) => say(!e.status && !e.signedOut ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." :
+      e.signedOut || e.status === 401 ? "Oturumun sona erdi. Yeniden giriş yap." :
+      e.status === 404 ? "Widget desteği veritabanında kurulu değil. widget.sql dosyasını Supabase'de çalıştır." :
+      `İşlem tamamlanamadı (${e.code || e.status}).`, true);
+    const call = async (path, options = {}) => request(path, { ...options, token: await freshToken() });
+    const count = async () => {
+      const n = (await call("/rest/v1/widget_links?select=id")).length;
+      remove.hidden = !n; remove.textContent = `Bağlı widget'ları kaldır (${n})`;
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); add.disabled = true; say("Bağlanıyor…");
+      try {
+        if (await call("/rest/v1/rpc/widget_approve", { method: "POST", body: { p_code: code.value } })) {
+          code.value = ""; say("Bağlandı. Liste birazdan widget'ta görünür."); await count();
+        } else say("Kod yanlış ya da süresi dolmuş. Widget'ta şu an yazan kodu gir.", true);
+      } catch (err) { fail(err); }
+      add.disabled = false;
+    };
+    remove.onclick = async () => {
+      if (!confirm("Bütün widget'ların listeye erişimi kaldırılsın mı? Sonra yeniden bağlayabilirsin.")) return;
+      try { await call("/rest/v1/widget_links?id=not.is.null", { method: "DELETE" }); await count(); say("Widget'lar kaldırıldı."); } catch (err) { fail(err); }
+    };
+    statusEl = null; panel.replaceChildren(form); code.focus(); count().catch(fail);
   }
 
   async function signOut() {
