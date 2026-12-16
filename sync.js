@@ -90,7 +90,8 @@
       const l = local.get(r.id), b = base[r.id];
       if (r.deleted) {
         // Başka cihazda silinmiş: burada sonradan değiştirilmediyse burada da sil
-        if (l && b && !same(l.data, b)) continue;
+        // (yalnızca sırası kaymışsa değişmiş sayılmaz)
+        if (l && b && !same({ ...l.data, pos: 0 }, { ...b, pos: 0 })) continue;
         merged.delete(r.id);
         continue;
       }
@@ -101,6 +102,7 @@
     }
     fromItems(merged, state);
     state.sync.base = newBase;
+    app.tidy(state);
     return pending(state);
   }
   function pending(state) {

@@ -87,6 +87,8 @@ begin
       from public.items i
       where i.user_id = u and i.kind = 'todo' and not i.deleted
         and (i.data->>'due' is null or i.data->>'due' <= d::text)
+        -- önceki günlerde bitenler artık görünmez
+        and not (coalesce((i.data->>'done')::boolean, false) and coalesce(i.data->>'doneOn', d::text) < d::text)
       union all
       select i.id, i.data->>'text', 1, (i.data->>'pos')::numeric,
         coalesce((i.data->'log'->>d::text)::numeric, 0) >= coalesce((i.data->>'target')::numeric, 1),
@@ -106,8 +108,11 @@ declare u uuid := public.widget_user(p_secret); d date;
 begin
   if u is null then return jsonb_build_object('linked', false); end if;
   d := public.widget_day(u, p_offset);
-  update public.items set data = jsonb_set(data, '{done}', to_jsonb(p_done))
-    where user_id = u and id = p_id and kind = 'todo' and not deleted;
+  update public.items set data = case
+      when p_done then data || jsonb_build_object('done', true, 'doneOn', d)
+      else (data || '{"done": false}'::jsonb) - 'doneOn' end
+    where user_id = u and id = p_id and kind = 'todo' and not deleted
+      and coalesce((data->>'done')::boolean, false) <> p_done;
   -- Ekrandaki liste dünden kaldıysa rutini yanlış güne yazma
   if p_day = d then
     update public.items set data = jsonb_set(data, '{log}', case

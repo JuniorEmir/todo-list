@@ -474,7 +474,15 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     return "";
   }
 
-  const todayTodos = () => state.todos.filter((t) => !t.due || t.due <= today());
+  // Biten görev o gün sonuna kadar üstü çizili durur, yeni gün başlayınca (varsayılan 02:00) kalkar
+  const expired = (t) => t.done && t.doneOn && t.doneOn < today() && (!t.due || t.due <= today());
+  function tidy(s) {
+    s.todos.forEach((t) => { if (!t.done) delete t.doneOn; else if (!t.doneOn) t.doneOn = today(); });
+    s.todos = s.todos.filter((t) => !expired(t));
+  }
+  // Eşitlenen listede silme işini sync.js yapar: önce güncel hali alır, çünkü görev başka cihazda geri açılmış olabilir
+  const tidyLocal = () => { if (!state.sync) tidy(state); };
+  const todayTodos = () => state.todos.filter((t) => (!t.due || t.due <= today()) && !expired(t));
   const futureTodos = () => state.todos.filter((t) => t.due && t.due > today()).sort((a, b) => a.due.localeCompare(b.due));
   const todayRoutines = () => state.routines.filter(routineActive);
 
@@ -723,7 +731,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     li.dataset.id = t.id;
     if (!opts.dateEditor) li.appendChild(gripFor("todo"));
     li.append(
-      checkBtn(t.done, () => { t.done = !t.done; save(); render(); }),
+      checkBtn(t.done, () => { t.done = !t.done; if (t.done) t.doneOn = today(); else delete t.doneOn; save(); render(); }),
       makeBody(t.text, (v) => { t.text = v; }, [meta]),
       delBtn(() => { state.todos = state.todos.filter((x) => x.id !== t.id); save(); render(); })
     );
@@ -974,7 +982,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 
   // Gece yarısı geçince listeyi yenile
   let lastDay = today();
-  const dayCheck = () => { if (today() !== lastDay) { lastDay = today(); render(); updateHint(); } };
+  const dayCheck = () => { if (today() !== lastDay) { lastDay = today(); tidyLocal(); save(); render(); updateHint(); } };
   setInterval(dayCheck, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) dayCheck(); });
 
@@ -992,11 +1000,11 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     save(); render(); updateHint();
   };
 
-  drawFormDays(); updateHint(); save(); render();
+  tidyLocal(); drawFormDays(); updateHint(); save(); render();
 
   // Eşitleme eklentisinin (varsa) listeye eriştiği yer
   window.todoApp = {
-    state, store,
+    state, store, tidy,
     busy: () => pressing || document.body.classList.contains("is-dragging") || ($("panel").contains(document.activeElement) && document.activeElement.tagName === "INPUT"),
     refresh() {
       dayStartHour = state.settings.dayStart; ds.value = String(dayStartHour); lastDay = today();
