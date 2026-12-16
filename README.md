@@ -37,6 +37,30 @@ Masaüstünde duran küçük pencere: üstte **Yapılacaklar**, altında yalnız
 
 Widget'a sağ tıklayınca hep üstte durma ve bilgisayar açılınca başlama seçenekleri çıkar. Klasörü sonradan taşırsan bu ikinci seçeneği kapatıp yeniden aç.
 
+## Nasıl çalışır
+
+- **Site** GitHub Pages'te durur ve tarayıcıda çalışır. Liste önce cihaza kaydedilir, bu yüzden hesap açmadan da kullanılabilir.
+- **Supabase** giriş işlemini yapar ve ortak listeyi saklar. Veritabanı kuralları herkesin yalnızca kendi kayıtlarını görmesini sağlar.
+- **Eşitleme:** Her görev ve rutin ayrı bir kayıttır. Açık sayfa yaklaşık 30 saniyede bir sunucuya bakar ve iki cihazdaki değişiklikleri birleştirir.
+- **Widget'lar** şifre istemez. Gösterdikleri kod sitede onaylanır, sonra yalnızca bugünün listesini görüp işaretleyebilirler.
+- **Bildirim:** Veritabanındaki zamanlayıcı 10 dakikada bir sunucu işlevini çağırır. Saati gelen cihazlara, kalan iş varsa günde bir bildirim gider.
+
+## Dosyalar
+
+| Dosya | Görevi |
+| --- | --- |
+| `index.html` | Uygulamanın kendisi: görünüm, görevler, rutinler, özet |
+| `sync.js` | Giriş, şifre işlemleri ve cihazlar arası eşitleme |
+| `araclar.js` | Yedek alma, geri yükleme ve bildirim ayarı |
+| `sw.js` | İnternetsiz açılma ve gelen bildirimi gösterme |
+| `manifest.webmanifest`, `icons/` | Ana ekrana eklenince görünen ad ve simge |
+| `bilgisayar-widget/` | Windows masaüstü widget'ı |
+| `supabase.sql` | Ortak listenin tablosu ve erişim kuralları |
+| `widget.sql` | Widget bağlama, bugünün listesi ve işaretleme |
+| `widget-guncelleme-1.sql` | Yalnızca `widget.sql`in eski halini kuranlar için güncelleme |
+| `bildirim.sql` | Bildirim kayıtları ve zamanlayıcı |
+| `bildirim-sunucu.js` | Bildirimi şifreleyip gönderen sunucu işlevi |
+
 ## Bildirim kurulumu
 
 Yalnızca kendi veritabanını kuran kişi bir kez yapar:
