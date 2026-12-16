@@ -14,6 +14,11 @@ Kurulum gerektirmeyen bir yapılacaklar uygulaması. `index.html` dosyasını ta
 - **Gün başlangıcı:** Yeni gün gece yarısı yerine istediğin saatte başlar (varsayılan 02:00).
 - **Tema:** Açık ve koyu tema, mobil uyumlu.
 - **Eşitleme:** İsteğe bağlı. Giriş yaparsan liste bütün cihazlarında aynı olur.
+- **Geri al:** Silinen görev ve rutin, altta çıkan düğmeyle geri gelir.
+- **Özet:** Son 7 günde biten görevler ve rutinler.
+- **Yedek:** Liste dosya olarak indirilir ve geri yüklenir.
+- **İnternetsiz:** Bir kez açıldıktan sonra internet yokken de açılır, değişiklikler bağlantı gelince eşitlenir.
+- **Günlük bildirim:** İsteğe bağlı. Seçtiğin saatte bugünden kalan işleri bildirir (iPhone'da site ana ekrana eklenmiş olmalı).
 
 ## Kullanım
 
@@ -31,6 +36,16 @@ Masaüstünde duran küçük pencere: üstte **Yapılacaklar**, altında yalnız
 3. Sitede giriş yap, en altta **Widget bağla**'ya bas ve widget'ta çıkan 6 haneli kodu yaz.
 
 Widget'a sağ tıklayınca hep üstte durma ve bilgisayar açılınca başlama seçenekleri çıkar. Klasörü sonradan taşırsan bu ikinci seçeneği kapatıp yeniden aç.
+
+## Bildirim kurulumu
+
+Yalnızca kendi veritabanını kuran kişi bir kez yapar:
+
+1. Supabase'de **Edge Functions** bölümünde adı `bildirim` olan bir işlev aç, içine `bildirim-sunucu.js` dosyasını yapıştır ve yayımla.
+2. İşlevin ayarlarında **Verify JWT** seçeneğini kapat.
+3. **SQL Editor**'de `bildirim.sql` dosyasını çalıştır.
+
+Bildirim metni cihaza şifreli gider. Kendi projende `bildirim.sql` sonundaki adresi de değiştir.
 
 ## Veriler
 

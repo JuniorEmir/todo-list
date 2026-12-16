@@ -242,6 +242,7 @@
 
   function drawPanel(message) {
     session = readSession(); statusEl = null; panel.replaceChildren();
+    document.dispatchEvent(new Event("oturum-degisti"));
     if (session) {
       statusEl = el("span", {}); statusEl.setAttribute("role", "status");
       panel.append(
@@ -250,6 +251,7 @@
           el("span", { textContent: session.email }),
           el("button", { type: "button", className: "plain", textContent: "Şimdi eşitle", onclick: () => { setStatus("busy"); sync(); } }),
           el("button", { type: "button", className: "plain", textContent: "Widget bağla", onclick: drawWidgetForm }),
+          el("button", { type: "button", className: "plain", textContent: "Şifre değiştir", onclick: () => drawPasswordForm() }),
           el("button", { type: "button", className: "plain", textContent: "Çıkış yap", onclick: signOut })));
       setStatus("busy");
     } else {
@@ -267,6 +269,10 @@
     over_email_send_rate_limit: "Çok fazla e-posta istendi. Bir saat kadar sonra tekrar dene.",
     email_address_invalid: "Bu e-posta adresi kabul edilmedi. Yazımını kontrol et.",
     signup_disabled: "Yeni hesap açma kapalı.",
+    same_password: "Yeni şifre eskisiyle aynı olamaz.",
+    reauthentication_needed: "Önce çıkış yap, sonra \"Şifremi unuttum\"u kullan.",
+    current_password_required: "Önce çıkış yap, sonra \"Şifremi unuttum\"u kullan.",
+    email_address_not_authorized: "Bu adrese e-posta gönderilemiyor. Hesabı, uygulamanın sahibi eklemeli.",
   };
 
   function drawForm() {
@@ -276,7 +282,17 @@
     const say = (text, isError) => { note.setAttribute("role", isError ? "alert" : "status"); note.textContent = text; };
     const login = el("button", { type: "submit", className: "btn-primary", textContent: "Giriş yap" });
     const create = el("button", { type: "button", className: "plain", textContent: "Hesap oluştur" });
-    const form = el("form", {}, el("label", {}, "E-posta", email), el("label", {}, "Şifre (en az 8 karakter)", pass), login, create, note);
+    const forgot = el("button", { type: "button", className: "plain", textContent: "Şifremi unuttum" });
+    const form = el("form", {}, el("label", {}, "E-posta", email), el("label", {}, "Şifre (en az 8 karakter)", pass), login, create, forgot, note);
+    forgot.onclick = async () => {
+      if (!email.reportValidity()) return;
+      forgot.disabled = true; say("Gönderiliyor…");
+      try {
+        await request("/auth/v1/recover?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", body: { email: email.value.trim() } });
+        say("Bu adresle bir hesap varsa şifre yenileme bağlantısı gönderildi. Bağlantıyı açıp yeni şifreni yaz.");
+      } catch (e) { say(!e.status ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." : ERRORS[e.code] || `İşlem tamamlanamadı (${e.code || e.status}).`, true); }
+      forgot.disabled = false;
+    };
 
     const run = async (signup) => {
       if (!form.reportValidity()) return;
@@ -296,6 +312,29 @@
     form.onsubmit = (e) => { e.preventDefault(); run(false); };
     create.onclick = () => run(true);
     panel.replaceChildren(form); email.focus();
+  }
+
+  // Yeni şifre: giriş yapmışken ya da e-postadaki yenileme bağlantısıyla (recovery = bağlantının anahtarı)
+  function drawPasswordForm(recovery) {
+    const pass = el("input", { type: "password", id: "newPass", autocomplete: "new-password", required: true, minLength: 8 });
+    const note = el("div", { id: "passNote" });
+    const say = (text, isError) => { note.setAttribute("role", isError ? "alert" : "status"); note.textContent = text; };
+    const ok = el("button", { type: "submit", className: "btn-primary", textContent: "Şifreyi kaydet" });
+    const close = el("button", { type: "button", className: "plain", textContent: "Vazgeç", onclick: () => { drawPanel(); sync(); } });
+    const form = el("form", {}, el("label", {}, "Yeni şifre (en az 8 karakter)", pass), ok, close, note);
+    form.onsubmit = async (e) => {
+      e.preventDefault(); ok.disabled = true; say("Kaydediliyor…");
+      try {
+        await request("/auth/v1/user", { method: "PUT", token: recovery || await freshToken(), body: { password: pass.value } });
+        if (recovery) { drawPanel("Şifren değişti. Yeni şifrenle giriş yap."); sync(); }
+        else { pass.value = ""; say("Şifren değişti."); close.textContent = "Kapat"; }
+      } catch (err) {
+        say(!err.status ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." : recovery && err.status < 404 && !ERRORS[err.code] ? "Bağlantının süresi dolmuş. \"Şifremi unuttum\"dan yenisini iste." :
+          ERRORS[err.code] || `İşlem tamamlanamadı (${err.code || err.status}).`, true);
+      }
+      ok.disabled = false;
+    };
+    statusEl = null; panel.replaceChildren(form); pass.focus();
   }
 
   // Widget'ta görünen kodu onaylama (widget.sql)
@@ -336,18 +375,25 @@
   async function signOut() {
     const s = readSession();
     writeSession(null); clearTimeout(timer);
+    document.dispatchEvent(new Event("cikis-yapildi"));
     drawPanel("Çıkış yapıldı. Listen bu cihazda duruyor.");
     if (s) request("/auth/v1/logout?scope=local", { method: "POST", token: s.access }).catch(() => {});
   }
 
   // Onay e-postasından dönüş: adres çubuğundaki anahtarları hemen temizle
-  let welcome = "";
+  let welcome = "", recovery = null;
   if (/access_token=|error_description=/.test(location.hash)) {
     welcome = /access_token=/.test(location.hash) ? "E-postan onaylandı. Şimdi giriş yapabilirsin." : "Onay bağlantısı geçersiz ya da süresi dolmuş.";
+    const hash = new URLSearchParams(location.hash.slice(1));
+    if (hash.get("type") === "recovery") recovery = hash.get("access_token");
     history.replaceState(null, "", location.pathname + location.search);
   }
 
+  // araclar.js bunları kullanır
+  window.todoSync = { request, freshToken, signedIn: () => !!readSession() };
+
   drawPanel(welcome);
+  if (recovery) drawPasswordForm(recovery);
   sync();
   document.addEventListener("liste-kaydedildi", () => { if (session) schedule(800); });
   document.addEventListener("visibilitychange", () => { if (readSession()) document.hidden ? sync() : schedule(100); });

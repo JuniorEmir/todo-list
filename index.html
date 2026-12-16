@@ -144,6 +144,7 @@ input.small { width: 110px; }
   border: 0; background: transparent; padding: 8px 10px; color: var(--muted); font-weight: 500;
   border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center;
 }
+@media (max-width: 480px) { .tab { padding-inline: 6px; } }
 .tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
 .count {
   font-size: 0.72rem; background: var(--line); color: var(--muted); border-radius: 99px;
@@ -198,6 +199,15 @@ button.cal-link { border: 0; cursor: pointer; font-family: inherit; }
   max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.has-action { display: flex; align-items: center; gap: 8px; pointer-events: auto; padding: 4px 6px 4px 16px; }
+#toast button { background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; padding: 8px 10px; cursor: pointer; white-space: nowrap; }
+.sum-head { margin: 0; font-size: 1rem; }
+.sum-head b { font-family: var(--font-display); }
+.sum { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.sum li { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; padding: 10px 14px; }
+.sum li + li { border-top: 1px solid var(--line); }
+.sum .v { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sum .names { flex: 1 0 100%; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 .cal-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .edit { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; width: 100%; }
 .del { flex: none; background: none; border: 0; color: var(--muted); font-size: 1.2rem; line-height: 1; padding: 4px 6px; border-radius: 6px; opacity: .5; }
@@ -318,6 +328,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     <button class="tab" role="tab" data-tab="today" id="t-today">Bugün <span class="count" id="c-today"></span></button>
     <button class="tab" role="tab" data-tab="future" id="t-future">Gelecek <span class="count" id="c-future"></span></button>
     <button class="tab" role="tab" data-tab="routines" id="t-routines">Rutinler <span class="count" id="c-routines"></span></button>
+    <button class="tab" role="tab" data-tab="summary" id="t-summary">Özet</button>
     <span class="spacer"></span>
     <button class="link" id="clearDone" type="button">Tamamlananları temizle</button>
   </div>
@@ -404,7 +415,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   let tab = "today", newDays = [];
   let prevState = null; // ilerleme durumu: konfetiyi yalnızca "tamamlandı"ya geçişte patlatmak için
   try { tab = localStorage.getItem(KEY + ".tab") || "today"; } catch (e) {}
-  if (!["today", "future", "routines"].includes(tab)) tab = "today";
+  if (!["today", "future", "routines", "summary"].includes(tab)) tab = "today";
 
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   const save = () => {
@@ -478,7 +489,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   const expired = (t) => t.done && t.doneOn && t.doneOn < today() && (!t.due || t.due <= today());
   function tidy(s) {
     s.todos.forEach((t) => { if (!t.done) delete t.doneOn; else if (!t.doneOn) t.doneOn = today(); });
-    s.todos = s.todos.filter((t) => !expired(t));
+    // Kalkan görevler haftalık özet için iki hafta saklanır, sonra silinir
+    s.todos = s.todos.filter((t) => !(expired(t) && t.doneOn < addDays(-14)));
   }
   // Eşitlenen listede silme işini sync.js yapar: önce güncel hali alır, çünkü görev başka cihazda geri açılmış olabilir
   const tidyLocal = () => { if (!state.sync) tidy(state); };
@@ -704,12 +716,29 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     return b;
   }
 
+  // Silinenleri geri alma. Geri gelen kayıt yeni kimlik alır: eskisi başka cihazlarda silinmiş sayılıyor olabilir.
+  function removeItems(kind, match, msg) {
+    const gone = state[kind].map((x, i) => [x, i]).filter(([x]) => match(x));
+    state[kind] = state[kind].filter((x) => !match(x));
+    save(); render();
+    toast(msg, "Geri al", () => {
+      gone.forEach(([x, i]) => state[kind].splice(Math.min(i, state[kind].length), 0, { ...x, id: uid() }));
+      save(); render();
+    });
+  }
+
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, label, action) {
     let el = $("toast");
     if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
     el.textContent = msg; el.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+    const hide = () => el.classList.remove("show", "has-action");
+    el.classList.toggle("has-action", !!label);
+    if (label) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.onclick = () => { hide(); action(); }; el.append(b);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(hide, label ? 8000 : 3500);
   }
 
   // --- Öğeler ---
@@ -733,7 +762,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     li.append(
       checkBtn(t.done, () => { t.done = !t.done; if (t.done) t.doneOn = today(); else delete t.doneOn; save(); render(); }),
       makeBody(t.text, (v) => { t.text = v; }, [meta]),
-      delBtn(() => { state.todos = state.todos.filter((x) => x.id !== t.id); save(); render(); })
+      delBtn(() => removeItems("todos", (x) => x.id === t.id, "Görev silindi."))
     );
     return li;
   }
@@ -789,7 +818,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
       st.append(minus, f, plus);
       li.appendChild(st);
     }
-    li.appendChild(delBtn(() => { state.routines = state.routines.filter((x) => x.id !== r.id); save(); render(); }));
+    li.appendChild(delBtn(() => removeItems("routines", (x) => x.id === r.id, "Rutin silindi.")));
     return li;
   }
 
@@ -842,7 +871,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
         [span("", "Günlük miktar"), tgt, unit],
         [week, status, s ? span("streak", `${s} gündür aralıksız`) : span("", "")],
       ]),
-      delBtn(() => { state.routines = state.routines.filter((x) => x.id !== r.id); save(); render(); })
+      delBtn(() => removeItems("routines", (x) => x.id === r.id, "Rutin silindi."))
     );
     return li;
   }
@@ -879,11 +908,49 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     const ul = list(); state.routines.forEach((r) => ul.appendChild(routineManageItem(r))); panel.appendChild(ul);
   }
 
+  // Haftalık özet: son 7 günde biten görevler ve rutinler
+  const bornOn = (r) => { // rutin eklenmeden önceki günler "yapılmadı" sayılmasın
+    const ms = parseInt(r.id.slice(0, 8), 36), first = Object.keys(r.log).sort()[0] || "9999";
+    const born = ms > 1.6e12 && ms < 4e12 ? iso(new Date(ms - dayStartHour * 3600000)) : "0000";
+    return born < first ? born : first;
+  };
+  function renderSummary(panel) {
+    const days = [0, -1, -2, -3, -4, -5, -6].map((n) => addDays(n));
+    const due = (r, d) => scheduledOn(r, d) && d >= bornOn(r);
+    const tasks = (d) => state.todos.filter((t) => t.done && t.doneOn === d);
+    const total = days.reduce((n, d) => n + tasks(d).length, 0);
+    const p = document.createElement("p"); p.className = "sum-head";
+    const b = document.createElement("b"); b.textContent = nf.format(total) + " görev";
+    p.append("Son 7 günde ", b, " bitirdin."); panel.appendChild(p);
+
+    const rows = (items) => {
+      const ul = document.createElement("ul"); ul.className = "sum";
+      items.forEach(([name, value, names]) => {
+        const li = document.createElement("li"); li.append(span("", name), span("v", value));
+        if (names) li.append(span("names", names)); ul.appendChild(li);
+      });
+      panel.appendChild(ul);
+    };
+    const rs = state.routines.map((r) => [r, days.filter((d) => due(r, d))]).filter(([, ds]) => ds.length);
+    if (rs.length) {
+      panel.appendChild(groupTitle("Rutinler"));
+      rows(rs.map(([r, ds]) => [r.text, `${ds.filter((d) => doneOn(r, d)).length} / ${ds.length} gün`]));
+    }
+    panel.appendChild(groupTitle("Gün gün"));
+    const dayName = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+    rows(days.map((d, i) => {
+      const ts = tasks(d), ds = state.routines.filter((r) => due(r, d));
+      return [i === 0 ? "Bugün" : i === 1 ? "Dün" : dayName.format(parse(d)),
+        `${ts.length} görev` + (ds.length ? `, ${ds.filter((r) => doneOn(r, d)).length} / ${ds.length} rutin` : ""), ts.map((t) => t.text).join(", ")];
+    }));
+  }
+
   function render() {
     $("today").textContent = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(logicalNow());
     const panel = $("panel"); panel.innerHTML = "";
     if (tab === "future") renderFuture(panel);
     else if (tab === "routines") renderRoutines(panel);
+    else if (tab === "summary") renderSummary(panel);
     else renderToday(panel);
 
     const rs = todayRoutines(), ts = todayTodos();
@@ -902,10 +969,11 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     if (pstate === "all" && prevState !== null && prevState !== "all") celebrate();
     prevState = pstate;
     $("hint").textContent =
+      tab === "summary" ? "Biten görevler burada iki hafta saklanır. Elle sildiklerin ve temizlediklerin sayılmaz." :
       tab === "routines" ? "Günleri ve günlük miktarı buradan değiştirebilirsin. Kareler son 7 günü gösterir; yeşil olanlar tamamlanan günler, kesikli olanlar plansız günler." :
       tab === "today" && rs.some((r) => r.target) ? "Soldaki noktalı tutamacı sürükleyerek sırayı değiştir. Miktarlı rutinlerde kutuya sayı yazıp Enter'a bas, o kadar eklenir." :
       tab === "today" ? "Soldaki noktalı tutamacı sürükleyerek sırayı değiştir. Düzenlemek için çift tıkla." :
-      "Düzenlemek için bir şeyin üstüne çift tıkla. Her şey bu tarayıcıda saklanır.";
+      "Düzenlemek için bir şeyin üstüne çift tıkla.";
   }
 
   function startEdit(old, body, textEl, onRename) {
@@ -975,9 +1043,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { setTab(b.dataset.tab); render(); }));
 
   $("clearDone").addEventListener("click", () => {
-    const t = today();
-    state.todos = state.todos.filter((x) => !(x.done && (!x.due || x.due <= t)));
-    save(); render();
+    const ids = new Set(todayTodos().filter((x) => x.done).map((x) => x.id));
+    removeItems("todos", (x) => ids.has(x.id), ids.size === 1 ? "Görev temizlendi." : `${ids.size} görev temizlendi.`);
   });
 
   // Gece yarısı geçince listeyi yenile
@@ -1004,7 +1071,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 
   // Eşitleme eklentisinin (varsa) listeye eriştiği yer
   window.todoApp = {
-    state, store, tidy,
+    state, store, tidy, save, uid, toast,
     busy: () => pressing || document.body.classList.contains("is-dragging") || ($("panel").contains(document.activeElement) && document.activeElement.tagName === "INPUT"),
     refresh() {
       dayStartHour = state.settings.dayStart; ds.value = String(dayStartHour); lastDay = today();
@@ -1118,5 +1185,6 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 })();
 </script>
 <script src="sync.js"></script>
+<script src="araclar.js"></script>
 </body>
 </html>
